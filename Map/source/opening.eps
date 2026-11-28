@@ -1,0 +1,231 @@
+import musicPlay as mp;
+import BGM;
+import MusicSetting as ms;
+import System as sys;
+import functions as fc;
+import build_settings.CategoryCount;
+import build_settings.CategoryNames;
+import build_settings.CategoryDescriptions;
+
+const s = StringBuffer(1024);
+const opening		= PVariable();
+const TextUpdate	= PVariable();
+const onoffText1		= [Db("\x04[\x07공개\x04/비공개]"), Db("\x04[공개/\x08비공개\x04]")];
+const onoffText2		= [Db("\x04[\x07허용\x04/비허용]"), Db("\x04[허용/\x08비허용\x04]")];
+const onoffText3		= [Db("\x04[\x07사용\x04/미사용]"), Db("\x04[사용/\x08미사용\x04]")];
+const difficultyNames = [Db("초급"), Db("고급")];
+
+//=========================세팅 기본값================================================
+//여기는 건드리지 마세요.
+var setting1			= 0; //음악정답
+var setting2			= 0; //스킵기능
+var setting3			= 0; //장르힌트
+var setting4			= 0; //초성힌트
+var setting5			= 1; //짧게듣기
+const categorySetting	= EUDArray(py_eval('[1] * CategoryCount'));
+
+//===================옵션 이름을 바꾸고 싶을 땐 여기서 수정해주세요 !!!=============================
+const settingName1	= Db("음악정답"); //설정1의 설정이름값
+const settingName2	= Db("스킵기능"); //설정2의 설정이름값
+import build_settings.settingName3;  //설정3의 설정이름값. build.eds에서 바꿔야 합니다.
+import build_settings.settingName4;  //설정4의 설정이름값. build.eds에서 바꿔야 합니다.
+const settingName5	= Db("짧게듣기"); //설정5의 설정이름값
+//=================================================================================
+
+//참고로 이런 초록색 글씨들은 주석으로, 게임에 영향을 미치지 않습니다. 설명용 글이라고 해야할까요?
+function openingMouse1(cp);
+function openingMouse2(cp);
+function OpeningText(cp){
+	if(opening[cp] == 0){
+		opening[cp] = 1;
+		SetDeaths(cp, SetTo, 999, ms.MUSIC);
+		BGM.SetBGM(0);
+	}
+	if(opening[cp] > 0){CenterView("Anywhere");}
+	if(opening[cp] > 0 && opening[cp] < 504){opening[cp] += 1;}
+	if(opening[cp] > 504 && opening[cp] < 684){opening[cp] += 1;}
+	if(opening[cp] > 684 && opening[cp] < 9999){opening[cp] += 1;}
+	if(opening[cp] == 37){SetDeaths(cp, SetTo, 1, ms.EFFECT);}
+	if(opening[cp] > 36 && opening[cp] < 216){
+		if(IsUserCP()){
+			s.insert(0); //오프닝 타이틀
+			s.append("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n");
+			s.append("\n\n");
+			s.append("\x13\x1E일본어 문장 듣고 뜻 맞히기\n");
+			s.append("\x13\x04맵 제작: 허릅숭이\n");
+			s.append("\x13\x04오픈소스 제작 : Avlos(갈대), 연개소문\n");
+			s.append("\n\n");
+			s.append("\x13\x19┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
+			s.DisplayAt(0);
+		}
+	}
+	if(opening[cp] == 217){SetDeaths(cp, SetTo, 3, ms.EFFECT);}
+	if(opening[cp] > 216 && opening[cp] < 504){
+		if(IsUserCP()){
+			s.insert(0); //오프닝 설명
+			s.append("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n");
+			s.append("\n\n");
+			s.append("\n\n");
+			s.append("\x13\x04제시된 문제를 읽고 \x1D알맞은 답을 고르세요.\x04\n");
+			s.append("\x13\x1E마우스 클릭\x04으로 진행합니다.\n");
+			s.append("\n");
+			s.append("\n\n");
+			s.append("\x13\x19┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
+			s.DisplayAt(0);
+		}
+	}
+	if(opening[cp] == 503){
+		if(ms.MusicSelect == 0 || CategoryCount == 0){opening[cp] = 684;}
+		TextUpdate[cp] = 1;
+	}
+	if(opening[cp] == 504){
+		if(TextUpdate[cp] == 1){
+			TextUpdate[cp] = 0;
+			if(IsUserCP()){
+				var isAnyCategoryActive = 0;
+				s.insert(0); //곡 세팅
+				s.append("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n");
+				s.append("\x13", PColor(sys.setUser), PName(sys.setUser),"\x04님이 게임에 포함할 곡들을 설정합니다.\n");
+				s.append("\x13\x19설정\x04은 \x1E마우스 클릭\x04으로 진행할 수 있습니다.\n");
+				for (var i = 0; i < CategoryCount; i++){
+					s.append("\x13");
+					if (categorySetting[i] == 1) {
+						s.append("\x1F");
+						isAnyCategoryActive = 1;
+					}
+					else
+						s.append("\x05");
+					s.append("[-- \x04", ptr2s(CategoryNames[i]), "\x1F --]\n");
+				}
+				if (isAnyCategoryActive == 1) {
+					s.append("\x13\x1D설정완료\n");
+				}
+				else {
+					s.append("\x13\x05설정완료\n");
+				}
+				s.append("\x13\x19┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
+			}
+		}
+		if(IsUserCP()){s.DisplayAt(0);}
+		eprintln("\x1D( \x04전체 곡 중 지정된 일부 곡만 재생합니다. \x1D)");
+		//eprintln("X:", fc.mX[cp], "  Y:", fc.mY[cp]);
+		if(sys.setUser == cp){openingMouse1(cp);}
+	}
+	if(opening[cp] > 504 && opening[cp] < 684){
+		if(IsUserCP()){
+			s.insert(0); //세팅 종료 후 멘트
+			s.append("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n");
+			s.append("\n\n");
+			s.append("\x13\x04곡이 선정되었습니다.\n");
+			s.append("\n");
+			//s.append("\x13\x04전체곡 중에서 ",mp.MusicNumber2,"곡이 \x19랜덤하게 \x04등장합니다.\n");
+			s.append("\x13\x02여담으로, 많은 음악퀴즈맵들은 \x04https://cafe.naver.com/edac\x02에서 받을 수 있습니다!\n");
+			s.append("\n\n");
+			s.append("\x13\x19┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
+			s.DisplayAt(0);
+		}
+	}
+	if(opening[cp] == 683){TextUpdate[cp] = 1;}
+	if(opening[cp] == 684){
+		if(TextUpdate[cp] == 1){
+			TextUpdate[cp] = 0;
+			if(IsUserCP()){
+				s.insert(0); //게임 셋팅 PColor(sys.setUser), PName(sys.setUser)가 세팅을 진행하는 유저이름 출력부분입니다.
+				s.append("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n");
+				s.append("\x13", PColor(sys.setUser), PName(sys.setUser),"\x04님이 기본설정을 진행합니다.\n");
+				s.append("\x13\x19설정\x04은 \x1E마우스 클릭\x04으로 진행할 수 있습니다.\n");
+				s.append("\x13\n");   // 4줄: 예전에 세트 선택이 있던 자리. 난이도 줄 위치(클릭 좌표)를 그대로 두려고 빈 줄로 채웁니다.
+				s.append("\x13\x11난이도를 선택하세요.\n");
+				for (var i = 0; i < 2; i++) {
+					s.append("\x13");
+					if (ms.difficulty == i) s.append("\x1F[*] ");
+					else s.append("\x05[ ] ");
+					if (i == 0) s.append("초급: \x07기본\x04 문장 듣기\n");
+					else s.append("고급: \x07어려운\x04 문장 듣기\n");
+				}
+				s.append("\x13\x1D설정완료\n");
+				s.append("\x13\x19┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
+					s.append("\n\x13\x1F                                                        ");
+			}				//음악정답, 스킵기능 쪽 텍스트는 건드리지마시고, 힌트의 내용을 바꾸고 싶을 땐 위로 올라가서 settingName 변수에 있는 텍스트를 수정하세요.
+		}
+		if(IsUserCP()){s.DisplayAt(0);}
+		//eprintln("X:", fc.mX[cp], "  Y:", fc.mY[cp]);
+		if(sys.setUser == cp){openingMouse2(cp);}
+	}
+	if(opening[cp] > 684 && opening[cp] < 971){
+		if(IsUserCP()){
+			s.insert(0); //세팅 종료 후 멘트
+			s.append("\n");
+			s.append("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n");
+			s.append("\n");
+			s.append("\x13\x1F설정\x04이 전부 끝났습니다. 잠시 후, 게임이 시작됩니다.\n");
+			s.append("\x13\n");
+			s.append("\x13\n");
+			s.append("\x13\x04제시된 문제를 읽고 \x1D알맞은 답을 고르세요.\x04\n");
+			s.append("\x13\x1E마우스 클릭\x04으로 진행합니다.\n");
+			s.append("\n");
+			s.append("\x13\x19┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
+			s.DisplayAt(0);
+		}
+	}
+	if(opening[cp] == 1044){
+		opening[cp] = 10000; //게임시작 세팅입니다.
+		DisplayText("\n\n\n\n\n\n\n\n\n\n", 4);
+		ms.LeaderBoardTrigger();
+		if(mp.MusicStep == 0){SetVariables(mp.MusicStep, 1);}
+	}
+}
+
+function openingMouse1(cp){  //곡설정
+	fc.mouseTrack(cp);
+	const mmX, mmY = fc.mX[cp], fc.mY[cp];
+
+	
+	if(4000 <= mmX && mmX <= 4249){
+		var i;
+		var isAnyCategoryActive = 0;
+		for (i = 0; i < CategoryCount; i++) {
+			if(4066 + i * 16 <= mmY && mmY <= 4077 + i * 16) {
+				if(Deaths(cp, Exactly, 1, ms.MOUSE)) {
+					categorySetting[i] = !categorySetting[i];
+					SetDeaths(Force1, SetTo, 2, ms.EFFECT);
+					foreach(p : EUDLoopPlayer('Human')){TextUpdate[p] = 1;}
+				}
+				eprintln("\x1D( \x04", ptr2s(CategoryDescriptions[i]), " \x1D)");
+			}
+			if (categorySetting[i] == 1) {
+				isAnyCategoryActive = 1;
+			}
+		}
+		if(isAnyCategoryActive == 1 && Deaths(cp, Exactly, 1, ms.MOUSE) && 4066 + i * 16 <= mmY && mmY <= 4077 + i * 16) { // 확인버튼
+			SetDeaths(Force1, SetTo, 2, ms.EFFECT);
+			foreach(p : EUDLoopPlayer('Human')){opening[p] += 1;}
+			SetVariables(mp.MusicNumber2, ms.MusicNumber);
+		}
+	}
+	
+}
+
+function openingMouse2(cp){  // 난이도 선택 및 설정 완료
+	fc.mouseTrack(cp);
+	const mmX, mmY = fc.mX[cp], fc.mY[cp];
+	if (3979 <= mmX && mmX <= 4223) {
+		for (var i = 0; i < 2; i++) {
+			const rowTop = 4098 + i * 16;
+			if (rowTop <= mmY && mmY <= rowTop + 11) {
+				if (Deaths(cp, Exactly, 1, ms.MOUSE)) {
+					ms.difficulty = i;
+					SetDeaths(Force1, SetTo, 2, ms.EFFECT);
+					foreach(p : EUDLoopPlayer('Human')){TextUpdate[p] = 1;}
+				}
+				eprintln("\x1D( \x04", ptr2s(difficultyNames[i]), " 난이도 \x1D)");
+				return;
+			}
+		}
+	}
+	if(Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= mmX && mmX <= 4223 && 4130 <= mmY && mmY <= 4141){
+		SetDeaths(Force1, SetTo, 4, ms.EFFECT);
+		fc.mouseSwitch(1);
+		foreach(p : EUDLoopPlayer('Human')){opening[p] += 1;}
+	}
+}
