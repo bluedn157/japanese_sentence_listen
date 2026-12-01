@@ -6,6 +6,7 @@ import functions as fc;
 import build_settings.CategoryCount;
 import build_settings.CategoryNames;
 import build_settings.CategoryDescriptions;
+import build_settings.SetCount;
 
 const s = StringBuffer(1024);
 const opening		= PVariable();
@@ -13,7 +14,6 @@ const TextUpdate	= PVariable();
 const onoffText1		= [Db("\x04[\x07공개\x04/비공개]"), Db("\x04[공개/\x08비공개\x04]")];
 const onoffText2		= [Db("\x04[\x07허용\x04/비허용]"), Db("\x04[허용/\x08비허용\x04]")];
 const onoffText3		= [Db("\x04[\x07사용\x04/미사용]"), Db("\x04[사용/\x08미사용\x04]")];
-const difficultyNames = [Db("초급"), Db("고급")];
 
 //=========================세팅 기본값================================================
 //여기는 건드리지 마세요.
@@ -134,15 +134,14 @@ function OpeningText(cp){
 				s.append("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n");
 				s.append("\x13", PColor(sys.setUser), PName(sys.setUser),"\x04님이 기본설정을 진행합니다.\n");
 				s.append("\x13\x19설정\x04은 \x1E마우스 클릭\x04으로 진행할 수 있습니다.\n");
-				s.append("\x13\n");   // 4줄: 예전에 세트 선택이 있던 자리. 난이도 줄 위치(클릭 좌표)를 그대로 두려고 빈 줄로 채웁니다.
-				s.append("\x13\x11난이도를 선택하세요.\n");
-				for (var i = 0; i < 2; i++) {
-					s.append("\x13");
-					if (ms.difficulty == i) s.append("\x1F[*] ");
-					else s.append("\x05[ ] ");
-					if (i == 0) s.append("초급: \x07기본\x04 문장 듣기\n");
-					else s.append("고급: \x07어려운\x04 문장 듣기\n");
-				}
+				// 좌우 글자 수를 같게 해서 ◀ ▶가 화면 가운데를 기준으로 대칭이 되도록 합니다. (왼쪽 절반 클릭 = 이전, 오른쪽 절반 클릭 = 다음)
+				s.append("\x13\x04(클릭: 이전) \x1F◀ \x07");
+				if (ms.setNumber == 0) s.append("전체 문제 랜덤");
+				else s.append(ms.setNumber, "세트");
+				s.append(" \x1F▶ \x04(클릭: 다음)\n");
+				s.append("\x13\x11세트를 고른 뒤 설정완료를 클릭하세요.\n");
+				s.append("\x13\n");   // 6~7줄: 설정완료 버튼 위치(클릭 좌표)를 그대로 두려고 빈 줄로 채웁니다.
+				s.append("\x13\n");
 				s.append("\x13\x1D설정완료\n");
 				s.append("\x13\x19┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
 					s.append("\n\x13\x1F                                                        ");
@@ -168,6 +167,7 @@ function OpeningText(cp){
 			s.DisplayAt(0);
 		}
 	}
+	if(opening[cp] == 700){SetDeaths(cp, SetTo, 7, ms.EFFECT);}   // "설정이 전부 끝났습니다" 화면에서 opening.ogg 재생 (설정완료 클릭 직후 클릭음이 먼저 나도록 15프레임 뒤)
 	if(opening[cp] == 1044){
 		opening[cp] = 10000; //게임시작 세팅입니다.
 		DisplayText("\n\n\n\n\n\n\n\n\n\n", 4);
@@ -206,22 +206,22 @@ function openingMouse1(cp){  //곡설정
 	
 }
 
-function openingMouse2(cp){  // 난이도 선택 및 설정 완료
+function openingMouse2(cp){  // 세트 선택 및 설정 완료
 	fc.mouseTrack(cp);
 	const mmX, mmY = fc.mX[cp], fc.mY[cp];
-	if (3979 <= mmX && mmX <= 4223) {
-		for (var i = 0; i < 2; i++) {
-			const rowTop = 4098 + i * 16;
-			if (rowTop <= mmY && mmY <= rowTop + 11) {
-				if (Deaths(cp, Exactly, 1, ms.MOUSE)) {
-					ms.difficulty = i;
-					SetDeaths(Force1, SetTo, 2, ms.EFFECT);
-					foreach(p : EUDLoopPlayer('Human')){TextUpdate[p] = 1;}
-				}
-				eprintln("\x1D( \x04", ptr2s(difficultyNames[i]), " 난이도 \x1D)");
-				return;
-			}
+	// 4번째 줄(y = 4098 + (4 - 6) * 16 = 4066): 세트 선택. 왼쪽 절반은 이전, 오른쪽 절반은 다음입니다. (0번 = 전체 세트)
+	if (Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= mmX && mmX <= 4223 && 4066 <= mmY && mmY <= 4077) {
+		if (mmX < 4101) {
+			if (ms.setNumber == 0) ms.setNumber = SetCount;
+			else ms.setNumber = ms.setNumber - 1;
 		}
+		else {
+			if (ms.setNumber == SetCount) ms.setNumber = 0;
+			else ms.setNumber = ms.setNumber + 1;
+		}
+		SetDeaths(Force1, SetTo, 2, ms.EFFECT);
+		foreach(p : EUDLoopPlayer('Human')){TextUpdate[p] = 1;}
+		return;
 	}
 	if(Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= mmX && mmX <= 4223 && 4130 <= mmY && mmY <= 4141){
 		SetDeaths(Force1, SetTo, 4, ms.EFFECT);
